@@ -28,6 +28,14 @@ let
   used = n: n <= desktopCount;
   digit = n: toString (if n == 10 then 0 else n);
   perDesktop = f: builtins.listToAttrs (map f desktops);
+
+  # Taskbar pins; the launcher's favourites start with the same apps.
+  pinnedApps = [
+    "applications:helium.desktop"
+    "applications:discord.desktop"
+    "applications:steam.desktop"
+    "applications:com.mitchellh.ghostty.desktop"
+  ];
 in
 {
   programs.plasma = {
@@ -64,7 +72,18 @@ in
         height = 44;
         widgets = [
           # Dust-coloured NixOS logo, shared with fastfetch.
-          { kickoff.icon = "${../../config/fastfetch/logo.png}"; }
+          # Favourites are imported only when the widget is first created, which
+          # plasma-manager does whenever this panel definition changes.
+          {
+            kickoff = {
+              icon = "${../../config/fastfetch/logo.png}";
+              settings.General.favorites = pinnedApps ++ [
+                "applications:org.kde.spectacle.desktop"
+                "applications:org.kde.dolphin.desktop"
+                "applications:systemsettings.desktop"
+              ];
+            };
+          }
           {
             pager.general = {
               showWindowOutlines = true;
@@ -73,12 +92,7 @@ in
           }
           # Pinned apps, replacing the stock Settings/Dolphin/browser pins.
           {
-            iconTasks.launchers = [
-              "applications:helium.desktop"
-              "applications:discord.desktop"
-              "applications:steam.desktop"
-              "applications:com.mitchellh.ghostty.desktop"
-            ];
+            iconTasks.launchers = pinnedApps;
           }
           "org.kde.plasma.marginsseparator"
           # Labelled CPU / RAM rows; the stock ring presets were unlabelled and
