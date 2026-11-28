@@ -31,10 +31,12 @@
   programs.kde-pim.enable = false;
   # Ghostty is the terminal and nothing serves remote desktops or reads KDE's
   # handbook here. Elisa stays: it plays a folder of music better than mpv.
+  # Discover can't manage Nix packages (no PackageKit on NixOS).
   environment.plasma6.excludePackages = with pkgs.kdePackages; [
     konsole
     khelpcenter
     krdp
+    discover
   ];
 
   # Login: greetd + tuigreet, launching Plasma (same command as its session file).
