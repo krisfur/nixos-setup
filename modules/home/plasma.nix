@@ -301,8 +301,7 @@ in
       };
 
       # Plasma's default, set explicitly because an earlier generation wrote
-      # false (tried for the dual-screen WoW stutter; didn't help, see
-      # KWIN_DRM_NO_DIRECT_SCANOUT below).
+      # false (tried for the dual-screen WoW stutter; the cause was eDP PSR).
       kwinrc.Compositing.AllowTearing = true;
 
       # kde-gtk-config would rewrite the home-manager GTK theme and gtk.css.
@@ -350,12 +349,6 @@ in
       };
     };
   };
-
-  # With both screens on, focused fullscreen WoW stalled ~40 ms once a second
-  # (fine with one screen; not tearing, refresh rate, X11 path or input).
-  # No direct scanout keeps KWin compositing it, which fixed it. Costs one GPU
-  # copy per frame for fullscreen games.
-  systemd.user.sessionVariables.KWIN_DRM_NO_DIRECT_SCANOUT = "1";
 
   # The same panel as an Add Panel template ("Dust Panel"), for other screens:
   # Plasma has no clone-panel action, and its stock template is KDE's layout.
