@@ -36,6 +36,11 @@ let
     "applications:steam.desktop"
     "applications:com.mitchellh.ghostty.desktop"
   ];
+  favouriteApps = pinnedApps ++ [
+    "applications:org.kde.spectacle.desktop"
+    "applications:org.kde.dolphin.desktop"
+    "applications:systemsettings.desktop"
+  ];
 in
 {
   programs.plasma = {
@@ -58,6 +63,25 @@ in
     # Plasma keeps a desktop per screen ever seen, so every login covers them.
     startup.desktopScript."wallpaper_picture".runAlways = true;
 
+    # Launcher favourites are activity-database links shared by every launcher;
+    # its config import only fires on an empty database. Resynced when the list changes.
+    startup.startupScript.launcherFavourites.text =
+      let
+        agent = "org.kde.plasma.favorites.applications";
+        link = "${pkgs.systemd}/bin/busctl --user call org.kde.ActivityManager /ActivityManager/Resources/Linking org.kde.ActivityManager.ResourcesLinking";
+      in
+      ''
+        db="$HOME/.local/share/kactivitymanagerd/resources/database"
+        ${pkgs.sqlite}/bin/sqlite3 -readonly -separator '|' "$db" \
+          "SELECT usedActivity, targettedResource FROM ResourceLink WHERE initiatingAgent = '${agent}'" |
+          while IFS='|' read -r activity resource; do
+            ${link} UnlinkResourceFromActivity sss ${agent} "$resource" "$activity"
+          done
+        for resource in ${lib.escapeShellArgs favouriteApps}; do
+          ${link} LinkResourceToActivity sss ${agent} "$resource" :global
+        done
+      '';
+
     fonts.fixedWidth = {
       family = "JetBrainsMono Nerd Font";
       pointSize = 10;
@@ -72,18 +96,7 @@ in
         height = 44;
         widgets = [
           # Dust-coloured NixOS logo, shared with fastfetch.
-          # Favourites are imported only when the widget is first created, which
-          # plasma-manager does whenever this panel definition changes.
-          {
-            kickoff = {
-              icon = "${../../config/fastfetch/logo.png}";
-              settings.General.favorites = pinnedApps ++ [
-                "applications:org.kde.spectacle.desktop"
-                "applications:org.kde.dolphin.desktop"
-                "applications:systemsettings.desktop"
-              ];
-            };
-          }
+          { kickoff.icon = "${../../config/fastfetch/logo.png}"; }
           {
             pager.general = {
               showWindowOutlines = true;
