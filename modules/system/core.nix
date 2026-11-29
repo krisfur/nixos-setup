@@ -30,6 +30,9 @@
   boot.kernelParams = [ "quiet" "pcie_aspm.policy=powersupersave" "amdgpu.dcdebugmask=0x10" ];
   boot.consoleLogLevel = 0;
 
+  # SMU access for `ryzenadj --info` (/dev/mem is blocked); changes no limits.
+  hardware.cpu.amd.ryzen-smu.enable = true;
+
   # Networking.
   networking.networkmanager.enable = true;
   networking.firewall.enable = true;
