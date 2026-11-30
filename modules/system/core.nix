@@ -33,23 +33,8 @@
   # SMU access for ryzenadj (/dev/mem is blocked).
   hardware.cpu.amd.ryzen-smu.enable = true;
 
-  # Lenovo's performance profile caps the APU at 29 W and 46 C skin; at 36 W/50 C
-  # WoW gained GPU clock at 72 C core. amd_pmf rewrites limits, so reapply every 30 s.
-  systemd.services.apu-power-limits = {
-    description = "Raise APU power limits on AC in performance mode";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-modules-load.service" ];
-    serviceConfig.Restart = "always";
-    script = ''
-      while true; do
-        if [ "$(cat /sys/class/power_supply/AC/online)" = 1 ] &&
-          [ "$(cat /sys/firmware/acpi/platform_profile)" = performance ]; then
-          ${pkgs.ryzenadj}/bin/ryzenadj --stapm-limit=36000 --slow-limit=36000 --apu-skin-temp=50 >/dev/null 2>&1
-        fi
-        sleep 30
-      done
-    '';
-  };
+  # Lenovo's 29 W cap is kept: 36 W (ryzenadj) outran the USB-C charging input
+  # while gaming, draining the battery on the dock and on a 100 W charger.
 
   # Networking.
   networking.networkmanager.enable = true;
