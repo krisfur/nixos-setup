@@ -122,6 +122,9 @@ in
     ""
     "${pkgs.fprintd}/libexec/fprintd --no-timeout"
   ];
+  # Start at boot: its startup probe resets the reader, and when the first lock
+  # D-Bus-activated it, hyprlock's claim landed mid-reset ("device disconnected").
+  systemd.services.fprintd.wantedBy = [ "multi-user.target" ];
 
   # The lock screen needs its own PAM service — without one PAM falls back to
   # /etc/pam.d/other (warn + deny) and rejects every password, locking you out.
