@@ -11,7 +11,7 @@
 
 ## Layout and setup
 
-This flake defines `nixosConfigurations.nixos` for `x86_64-linux`, using nixos-unstable and Home Manager integrated into the NixOS rebuild. The configured user is `kfurman`. The desktop uses KDE Plasma (configured through plasma-manager), greetd, Ghostty, and a Dust colour palette. Secrets live in KWallet, unlocked at login by `pam_kwallet`.
+This flake defines `nixosConfigurations.nixos` for `x86_64-linux`, using nixos-unstable and Home Manager integrated into the NixOS rebuild. The configured user is `kfurman`. The desktop uses Sway, greetd, Waybar, Ghostty, and a Dust colour palette. Secrets live in KWallet, unlocked at login by `pam_kwallet`.
 
 | Path | Responsibility |
 | --- | --- |
@@ -23,7 +23,6 @@ This flake defines `nixosConfigurations.nixos` for `x86_64-linux`, using nixos-u
 | `modules/system/dev.nix` | System-wide development tools, language servers, formatters, Docker, and nix-ld. |
 | `modules/system/packages.nix` | Desktop applications and AppImage/Steam integration. |
 | `modules/home/home.nix` | User packages, application wrappers, Home Manager files, activation scripts, shell, and appearance. |
-| `modules/home/plasma.nix` | KDE Plasma session settings through plasma-manager: shortcuts, input, panel, power, lock screen, and Dust look. |
 | `config/` | Application configuration sources installed through Home Manager. Edit these sources rather than their installed symlinks. |
 | `config/claude/instructions.md` | Global instructions installed as `~/.claude/CLAUDE.md`. This root `AGENTS.md` contains repository-specific guidance. |
 | `README.md` | Installation, rebuild, update, and rollback instructions. |
@@ -35,7 +34,6 @@ This flake defines `nixosConfigurations.nixos` for `x86_64-linux`, using nixos-u
 - Claude Code's Dust theme is merged into its writable settings during Home Manager activation. Preserve unrelated settings, project trust, and authentication state.
 - Do not bump `system.stateVersion` or `home.stateVersion` as part of routine package updates.
 - This repository is a reusable setup for multiple machines. The deployment checkout at `/etc/nixos-setup` keeps machine-local changes uncommitted: the hardware configuration is staged, and `flake.lock` has an intent-to-add entry (`git add -N`) so Nix includes it. The shared Git remote intentionally has no lockfile. Preserve this local state, avoid incidental input updates, and do not commit or publish these machine-local files or repeatedly flag the shared checkout's missing lockfile.
-- plasma-manager runs without `overrideConfig`: it writes only declared keys and never removes old ones. To revert a Plasma setting, set the wanted value explicitly instead of deleting the line. `systemTray.items.configs` is a no-op upstream. Monitor layouts are local KScreen state.
 - Preserve speaker DSP behaviour when optimising resources. Its PipeWire filter-chain lives in `config/pipewire/thinkpad-unsuck.conf`, with LV2 dependencies supplied by `desktop.nix`.
 
 ## Validation and handoff

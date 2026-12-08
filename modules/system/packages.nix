@@ -76,18 +76,23 @@ in
     # glib checks xdg-terminal-exec before falling back to a hardcoded terminal
     # list. Ghostty is selected via ~/.config/xdg-terminals.list (home.nix).
     xdg-terminal-exec
+    networkmanagerapplet # nm-applet tray + nm-connection-editor (replaces nmtui)
     iw                 # wifi diagnostics: `iw reg get`, `iw phy` channel/band list
+    hyprlock           # lock screen (parallel password + fingerprint auth)
     # chat. No TTS: its --enable-speech-dispatcher spawn fails (speechd is off in
     # desktop.nix) and dumps a SIGTRAP core every launch.
     (discord.override { withTTS = false; })
     proton-authenticator # TOTP manager (ships its own desktop entry + icons)
     mpv                # video
     ffmpeg             # video/audio transcoding CLI
+    imv                # image viewer
     viu                # terminal image preview
     gimp               # image editing
     localsend          # cross-device file sharing (firewall ports opened in core.nix)
     transmission_4-gtk # torrent client (GTK4, follows libadwaita theme)
-    btop               # TUI system monitor
+    bluetuith          # TUI bluetooth manager (waybar on-click)
+    btop               # TUI system monitor (waybar on-click)
+    xarchiver          # archive GUI for thunar
     gamescope          # gaming compositor
     rpcs3              # PlayStation 3 emulator
     dolphin-emu        # GameCube/Wii emulator
@@ -107,8 +112,8 @@ in
     wantedBy = [ "graphical-session.target" ];
     # NixOS would otherwise pin PATH to coreutils & co. for ghostty's shells.
     enableDefaultPath = false;
-    # Plasma exports ~90 store paths here, incl. uncached breeze-icons, which
-    # GTK scans file by file (~400 ms). The wrapper adds its own dirs back.
+    # A short XDG_DATA_DIRS keeps GTK's per-launch icon scan small. The wrapper
+    # adds its own dirs back.
     environment.XDG_DATA_DIRS = "/etc/profiles/per-user/%u/share:/run/current-system/sw/share";
   };
 }

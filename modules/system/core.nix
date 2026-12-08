@@ -26,15 +26,9 @@
   # pcie_aspm.policy: firmware never enables L1.2 on the NVMe and wifi links.
   # If this causes NVMe stalls or wifi drops, step down to "powersave".
   # amdgpu.dcdebugmask=0x10: no eDP panel self refresh. Leaving PSR stalled the
-  # external screen ~55 ms whenever anything there redrew (1 Hz panel widgets).
+  # external screen ~55 ms whenever anything there redrew (e.g. a 1 Hz clock).
   boot.kernelParams = [ "quiet" "pcie_aspm.policy=powersupersave" "amdgpu.dcdebugmask=0x10" ];
   boot.consoleLogLevel = 0;
-
-  # SMU access for ryzenadj (/dev/mem is blocked).
-  hardware.cpu.amd.ryzen-smu.enable = true;
-
-  # Lenovo's 29 W cap is kept: 36 W (ryzenadj) outran the USB-C charging input
-  # while gaming, draining the battery on the dock and on a 100 W charger.
 
   # Networking.
   networking.networkmanager.enable = true;
@@ -85,7 +79,7 @@
   # Auto-switch power profile on plug/unplug: performance on AC, power-saver
   # on battery. Runs once at boot for the initial state, then re-runs via the
   # udev rule below whenever the mains adapter changes state. Manual overrides
-  # (the battery widget's profile switch) stick until the next plug/unplug event.
+  # (waybar's profile cycler) stick until the next plug/unplug event.
   # Must hang off graphical.target, not multi-user.target: upstream ppd has
   # After=multi-user.target, so a multi-user-wanted unit that waits on ppd
   # (even implicitly via D-Bus activation) deadlocks boot until the 25s D-Bus

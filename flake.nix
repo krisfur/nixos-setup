@@ -1,5 +1,5 @@
 {
-  description = "Declarative NixOS setup: KDE Plasma desktop, Dust theme, Nix-managed dev tooling";
+  description = "Declarative NixOS setup: sway desktop, Dust theme, Nix-managed dev tooling";
 
   inputs = {
     # Unstable tracks the latest kernel, GCC, and tooling we want.
@@ -8,13 +8,6 @@
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Declarative KDE Plasma settings (modules/home/plasma.nix).
-    plasma-manager = {
-      url = "github:nix-community/plasma-manager";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
     };
 
     # Neovim config, shared with non-NixOS machines. A plain source rather than
@@ -52,7 +45,6 @@
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
             home-manager.extraSpecialArgs = { inherit inputs; };
-            home-manager.sharedModules = [ inputs.plasma-manager.homeModules.plasma-manager ];
             home-manager.users.kfurman = import ./modules/home/home.nix;
           }
         ];

@@ -1,5 +1,18 @@
 { pkgs, ... }:
 
+let
+  # Session command run by greetd. Sets the bits sway and portals expect,
+  # then execs the compositor.
+  swaySession = pkgs.writeShellScript "sway-session" ''
+    export XDG_CURRENT_DESKTOP=sway
+    export XDG_SESSION_TYPE=wayland
+    export NIXOS_OZONE_WL=1
+    export MOZ_ENABLE_WAYLAND=1
+    export QT_QPA_PLATFORM=wayland
+    export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    exec ${pkgs.sway}/bin/sway
+  '';
+in
 {
   # Recolour Papirus folders once, globally, so home-manager (useGlobalPkgs)
   # and the system list share one build. dontFixup because the colour override
@@ -13,37 +26,44 @@
     })
   ];
 
-  # Desktop utilities alongside Plasma.
+  # Wayland tiling compositor.
   environment.systemPackages = with pkgs; [
+    sway
+    waybar
+    fuzzel
+    swaynotificationcenter
+    swayidle
+    swaybg
+    grim
+    slurp
     wl-clipboard
+    brightnessctl
+    playerctl
+    pavucontrol
+    polkit_gnome
+    nwg-look
     libnotify
     xdg-utils
+    # kwalletd6 (D-Bus activated) and kwallet-query for the wallet above.
+    kdePackages.kwallet
     # Theme + icons referenced by the home-manager configs.
     adw-gtk3
     # Recoloured by the overlay above.
     papirus-icon-theme
+    # Thunar's Open Terminal Here / Run In Terminal shell out to a hardcoded
+    # `exo-open --launch TerminalEmulator`, which in Xfce 4.20 delegates to
+    # xfce4-mime-helper. programs.thunar pulls in neither, so without both the
+    # menu entries fail silently. The ghostty helper they resolve to is in
+    # home.nix.
+    xfce4-exo
+    xfce4-settings
   ];
 
-  # KDE Plasma. User settings in modules/home/plasma.nix.
-  services.desktopManager.plasma6.enable = true;
-  # Plasma turns on the KDE PIM stack (Akonadi, KMail, Kontact, Merkuro and its
-  # contacts tray widget) by default; none of it is used here.
-  programs.kde-pim.enable = false;
-  # Ghostty is the terminal and nothing serves remote desktops or reads KDE's
-  # handbook here. Elisa stays: it plays a folder of music better than mpv.
-  # Discover can't manage Nix packages (no PackageKit on NixOS).
-  environment.plasma6.excludePackages = with pkgs.kdePackages; [
-    konsole
-    khelpcenter
-    krdp
-    discover
-  ];
-
-  # Login: greetd + tuigreet, launching Plasma (same command as its session file).
+  # Login: greetd + tuigreet, launching sway.
   services.greetd = {
     enable = true;
     settings.default_session = {
-      command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd '${pkgs.kdePackages.plasma-workspace}/libexec/plasma-dbus-run-session-if-needed ${pkgs.kdePackages.plasma-workspace}/bin/startplasma-wayland'";
+      command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd ${swaySession}";
       user = "greeter";
     };
   };
@@ -54,8 +74,6 @@
   # that enumerates TTS voices pins the daemon plus a module process per synth
   # for the rest of the boot. No screen reader here, so drop it.
   services.speechd.enable = false;
-  # Plasma enables the Orca screen reader by default, which forces speechd on.
-  services.orca.enable = false;
 
   # Audio via PipeWire.
   services.pulseaudio.enable = false;
@@ -76,8 +94,20 @@
     ];
   };
 
+  # Wayland portals: gtk default, wlr for screencast/screenshot.
+  xdg.portal = {
+    enable = true;
+    wlr.enable = true;
+    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+    config.common = {
+      default = [ "gtk" ];
+      "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
+      "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
+    };
+  };
+
   # Fingerprint reader. Enabling fprintd defaults fprintAuth to true for sudo,
-  # login and greetd at once. The login paths are turned back off:
+  # login, greetd and hyprlock at once. The login paths are turned back off:
   # fprintd isn't reliably up that early in boot, and a greeter hanging on the
   # sensor is a bad way to lose access. Enrol per-user with `fprintd-enroll`;
   # templates live in /var/lib/fprint, so that step can't be declarative.
@@ -86,26 +116,55 @@
   security.pam.services.login.fprintAuth = false;
 
   # fprintd exits ~30s after going idle, pulling the device out from under a
-  # running lock screen (seen with hyprlock under sway): fingerprint then only
-  # worked if you returned within 30s. Keep it resident (~5 MB).
+  # running hyprlock — fingerprint then only worked if you returned within 30s.
+  # Keep it resident (~5 MB).
   systemd.services.fprintd.serviceConfig.ExecStart = [
     ""
     "${pkgs.fprintd}/libexec/fprintd --no-timeout"
   ];
 
-  # polkit + dconf for gsettings-driven GTK theming.
+  # The lock screen needs its own PAM service — without one PAM falls back to
+  # /etc/pam.d/other (warn + deny) and rejects every password, locking you out.
+  # fprintAuth is off because hyprlock drives fprintd directly over D-Bus; a
+  # pam_fprintd in the stack too makes both paths fight over the sensor.
+  security.pam.services.hyprlock = {
+    fprintAuth = false;
+  };
+
+  # Don't restart fprintd on resume: it tears the daemon down under a hyprlock
+  # that already holds a good claim. fprintd handles suspend itself via its own
+  # inhibitor. The reset happens after unlock instead (lockCmd in home.nix),
+  # the only moment nothing owns the device — which this rule permits without a
+  # password prompt, for fprintd.service alone.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          action.lookup("unit") == "fprintd.service" &&
+          subject.user == "kfurman") {
+        return polkit.Result.YES;
+      }
+    });
+  '';
+
+  # polkit + dconf for gsettings-driven theming.
   security.polkit.enable = true;
   programs.dconf.enable = true;
 
-  # KWallet unlocks with the login password via pam_kwallet5, which Plasma adds
-  # to the `login` PAM service; greetd's stack includes `login`. Needs the
-  # wallet to be "kdewallet" with the login password. force_run: greetd opens
-  # the PAM session before Plasma exists, so pam_kwallet5 otherwise logs "not a
-  # graphical session" and never hands the password over.
-  security.pam.services.login.kwallet.forceRun = true;
+  # Secrets stay in KWallet (migrated from gnome-keyring under Plasma). At login
+  # pam_kwallet5 starts ksecretd, which serves org.freedesktop.secrets; the
+  # session's pam_kwallet_init (home.nix) unlocks it. greetd's stack includes
+  # `login`. force_run: the PAM session opens before any desktop exists.
+  security.pam.services.login.kwallet = {
+    enable = true;
+    package = pkgs.kdePackages.kwallet-pam;
+    forceRun = true;
+  };
 
-  # Trash, mounting and MTP for GTK apps (Dolphin uses KIO instead).
+  # Thunar file manager + thumbnails + trash/mounting.
+  programs.thunar.enable = true;
+  programs.xfconf.enable = true;
   services.gvfs.enable = true;
+  services.tumbler.enable = true;
 
   fonts.packages = with pkgs; [
     nerd-fonts.jetbrains-mono
@@ -114,7 +173,7 @@
   ];
   fonts.fontconfig.defaultFonts.monospace = [ "JetBrainsMono Nerd Font" ];
 
-  # icon-theme.cache for the system profile's themes. Plasma brings uncached
-  # breeze/hicolor, which Papirus inherits; GTK otherwise scans them per launch.
+  # icon-theme.cache for the system profile's themes; GTK otherwise scans the
+  # uncached ones (hicolor, which Papirus inherits) per launch.
   gtk.iconCache.enable = true;
 }
