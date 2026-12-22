@@ -156,10 +156,63 @@ let
     # decode, regardless of what the feature list above it claims.
     # Secret Service (served by KWallet), not Chromium's native KWallet backend:
     # the key migrated from gnome-keyring lives there, so old sessions decrypt.
-    exec "$app" \
-      --password-store=gnome-libsecret \
-      --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecodeLinuxGL,VaapiIgnoreDriverChecks \
-      "$@"
+    flags=(
+      --password-store=gnome-libsecret
+      --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecodeLinuxGL,VaapiIgnoreDriverChecks
+    )
+
+    # Keep Chromium's SingletonSocket out of /tmp: Steam's FHS bwrap mounts a
+    # private --tmpfs /tmp (breaking handoff from files/links opened via Steam)
+    # and systemd-tmpfiles-clean sweeps /tmp after 10 days. $XDG_RUNTIME_DIR is
+    # bind-mounted into both sandboxes and lives for the session.
+    if [ -n "''${XDG_RUNTIME_DIR:-}" ]; then
+      export TMPDIR="$XDG_RUNTIME_DIR/helium"
+      ${pkgs.coreutils}/bin/mkdir -p "$TMPDIR"
+    fi
+
+    # Each appimage-run launch enters a fresh bwrap user namespace, so if
+    # SingletonSocket is ever unreachable Chromium's IsChromeProcess() check
+    # (readlink /proc/<pid>/exe) gets EACCES, treats SingletonLock as stale,
+    # and starts a conflicting second instance on the same profile. From the
+    # host, re-enter the running Helium's bwrap namespaces directly for a fast,
+    # same-namespace handoff (and fall through cleanly if already sandboxed or
+    # if no instance is running).
+    profile="''${XDG_CONFIG_HOME:-$HOME/.config}/net.imput.helium"
+    next_dir=0
+    for arg in "$@"; do
+      if [ "$next_dir" -eq 1 ]; then
+        profile="$arg"
+        next_dir=0
+      else
+        case "$arg" in
+          --user-data-dir=*) profile="''${arg#--user-data-dir=}" ;;
+          --user-data-dir) next_dir=1 ;;
+        esac
+      fi
+    done
+
+    if [ -L "$profile/SingletonLock" ]; then
+      lock=$(${pkgs.coreutils}/bin/readlink "$profile/SingletonLock" 2>/dev/null || true)
+      host="''${lock%-*}"
+      pid="''${lock##*-}"
+      if [ "$host" = "$(${pkgs.coreutils}/bin/uname -n)" ] \
+        && [ -n "$pid" ] && [ -z "''${pid//[0-9]/}" ]; then
+        exe=$(${pkgs.coreutils}/bin/readlink "/proc/$pid/exe" 2>/dev/null || true)
+        case "$exe" in
+          */opt/helium/helium)
+            apprun="''${exe%/opt/helium/helium}/AppRun"
+            if [ -x "$apprun" ] && ${pkgs.util-linux}/bin/nsenter \
+              --preserve-credentials --user --mount --target "$pid" -- \
+              /bin/sh -c 'cd "$1" 2>/dev/null || true; shift; exec "$@"' _ \
+              "$PWD" "$apprun" "''${flags[@]}" "$@"; then
+              exit 0
+            fi
+            ;;
+        esac
+      fi
+    fi
+
+    exec "$app" "''${flags[@]}" "$@"
   '';
 
   # CurseForge (Electron AppImage), same approach as Helium. Overwolf only ships
