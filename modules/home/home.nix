@@ -200,6 +200,18 @@ let
     fi
     exec "$bin" "$@"
   '';
+
+  # Antigravity CLI, same approach as Claude Code: self-updates in ~/.local/bin.
+  agy = pkgs.writeShellScriptBin "agy" ''
+    set -euo pipefail
+    bin="$HOME/.local/bin/agy"
+    if [ ! -x "$bin" ]; then
+      echo "Fetching latest Antigravity CLI (native, self-updating)..." >&2
+      export PATH="${lib.makeBinPath [ pkgs.curl pkgs.coreutils pkgs.gnused pkgs.gnutar pkgs.gzip pkgs.bash ]}:$PATH"
+      curl -fsSL https://antigravity.google/cli/install.sh | bash
+    fi
+    exec "$bin" "$@"
+  '';
 in
 {
   home.username = "kfurman";
@@ -239,7 +251,7 @@ in
     "*.pdf=38;2;217;169;92" "*.md=38;2;232;220;198" "*.txt=38;2;221;208;186"
   ];
 
-  home.packages = [ helium curseforge claude pkgs.bubblewrap ];
+  home.packages = [ helium curseforge claude agy pkgs.bubblewrap ];
 
   # Desktop entry so Helium shows in fuzzel and as the default browser.
   xdg.desktopEntries.helium = {
